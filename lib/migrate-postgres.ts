@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -53,10 +54,10 @@ export class PostgresMigrator {
   /**
    * Mark migration as applied
    */
-  private async markApplied(version: string): Promise<void> {
+  private async markApplied(version: string, checksum: string): Promise<void> {
     await this.pool.query(
-      'INSERT INTO schema_migrations (version) VALUES ($1)',
-      [version]
+      'INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)',
+      [version, checksum]
     );
   }
   
@@ -70,10 +71,13 @@ export class PostgresMigrator {
     // Ensure schema_migrations table exists
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
-        version VARCHAR(50) PRIMARY KEY,
-        applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        version VARCHAR(255) PRIMARY KEY,
+        applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        checksum TEXT
       );
     `);
+    await this.pool.query(`ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT`);
+    await this.pool.query(`SELECT pg_advisory_lock(867530901)`);
     
     for (const file of files) {
       const version = file.replace('.sql', '');
@@ -89,15 +93,13 @@ export class PostgresMigrator {
         
         // Read and execute migration
         const sql = fs.readFileSync(path.join(this.migrationsDir, file), 'utf8');
+        const checksum = crypto.createHash('sha256').update(sql).digest('hex');
         
-        // Split by semicolon but be careful with function bodies
-        // For simplicity, we'll execute the whole file as a single transaction
-        const startTx = Date.now();
         await this.pool.query('BEGIN');
         try {
           await this.pool.query(sql);
+          await this.markApplied(version, checksum);
           await this.pool.query('COMMIT');
-          await this.markApplied(version);
           const duration = Date.now() - startTime;
           console.log(`✓ Applied migration: ${version} (${duration}ms)`);
           results.push({ version, success: true, durationMs: duration });
@@ -110,8 +112,10 @@ export class PostgresMigrator {
         const errorMessage = error instanceof Error ? error.message : String(error);
         console.error(`✗ Failed migration: ${version} - ${errorMessage}`);
         results.push({ version, success: false, error: errorMessage, durationMs: duration });
+        break;
       }
     }
+    await this.pool.query(`SELECT pg_advisory_unlock(867530901)`);
     
     return results;
   }
@@ -145,7 +149,7 @@ export class PostgresMigrator {
   /**
    * Rollback last migration (not implemented for safety)
    */
-  async rollback(version: string): Promise<void> {
+  async rollback(_version: string): Promise<void> {
     throw new Error('Rollback not supported. Create a new migration to revert changes.');
   }
 }

@@ -36,8 +36,10 @@ export function AiClient({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Runs once on mount: the initial ?q= parameter must trigger a single send.
   React.useEffect(() => {
     if (initialQuery) handleSend(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
   const handleSend = async (text?: string) => {

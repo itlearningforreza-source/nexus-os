@@ -6,7 +6,6 @@ import { Badge, Switch } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
 
 export function AdminClient({
-  org,
   userCount,
   totalDeals,
   totalRevenue,

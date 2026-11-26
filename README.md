@@ -2,6 +2,8 @@
 
 > One Platform. One Workspace. One Company Operating System.
 
+> **Status:** Beta — security-hardened since Nov 2026 (CSRF guard, trusted-proxy fixes, rate limits on MFA/API keys). See [docs/ENV_REFERENCE.md](docs/ENV_REFERENCE.md), [docs/architecture.md](docs/architecture.md).
+
 Nexus OS is an all-in-one enterprise SaaS platform that unifies CRM, projects, finance, HR, documents, AI, and more into a single, powerful workspace.
 
 ## Features

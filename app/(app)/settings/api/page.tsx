@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { getDb } from "@/lib/db";
+
 import { ApiSettingsClient } from "./api-client";
 
 export const dynamic = "force-dynamic";

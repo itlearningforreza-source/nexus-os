@@ -138,7 +138,7 @@ export function Dropdown({
   trigger: React.ReactNode;
   children:
     | React.ReactNode
-    | ((close: () => void) => React.ReactNode);
+    | ((_close: () => void) => React.ReactNode);
   align?: "left" | "right";
   width?: string;
 }) {

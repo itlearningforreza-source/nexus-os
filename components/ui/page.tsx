@@ -46,7 +46,7 @@ export function Tabs({
 }: {
   tabs: { id: string; label: string; count?: number }[];
   active: string;
-  onChange: (id: string) => void;
+  onChange: (_id: string) => void;
 }) {
   return (
     <div className="flex gap-1 border-b border-line overflow-x-auto">
@@ -149,7 +149,7 @@ export function PageTabs({
 }: {
   tabs: { id: string; label: string; icon?: IconName }[];
   active: string;
-  onChange: (id: string) => void;
+  onChange: (_id: string) => void;
 }) {
   return (
     <div className="card flex items-center gap-1 p-1">

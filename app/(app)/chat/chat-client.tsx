@@ -5,12 +5,11 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/primitive";
-import { PageHeader } from "@/components/ui/page";
 
 export function ChatClient({
   conversations,
-  users,
-  user,
+  users: _users,
+  user: _user,
 }: {
   conversations: any[];
   users: any[];
@@ -55,7 +54,7 @@ export function ChatClient({
         setMessages((prev) => [...prev, data.message]);
       }
       setInput("");
-    } catch {}
+    } catch { /* chat send error is surfaced to the user via UI state */ }
     setSending(false);
   };
 

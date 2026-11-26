@@ -20,7 +20,7 @@ export function Sidebar({
   unread?: number;
 }) {
   const pathname = usePathname();
-  const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
+  const [expanded, _setExpanded] = React.useState<Record<string, boolean>>({});
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard" || pathname === "/";
@@ -57,9 +57,9 @@ export function Sidebar({
             <div className="space-y-[1px]">
               {section.items.map((item) => {
                 const active = isActive(item.href);
-                const hasChildren =
+                const _hasChildren =
                   item.href === "/crm" || item.href === "/projects" || item.href === "/hr";
-                const isOpen = expanded[item.href];
+                const _isOpen = expanded[item.href];
                 return (
                   <div key={item.label}>
                     <Link

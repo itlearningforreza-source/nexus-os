@@ -154,13 +154,15 @@ async function run() {
   const noAuthPatch = await request("PATCH", "/api/feature-flags", { body: { flags: [] } });
   check("feature flags require authentication", noAuthPatch.status === 401, `status=${noAuthPatch.status}`);
 
-  // 7. Email module
+  // 7. Email module — draft-first model (never label as sent without provider acceptance)
   console.log("\n[EMAIL] Real inbox backend");
   const comp = await request("POST", "/api/emails", { cookie: cookieA2, body: { to: "x@example.com", subject: "Test subject", body: "Hello" } });
   check("compose/send email persists", comp.status === 200, `status=${comp.status}`);
-  const sent = await request("GET", "/api/emails?folder=sent", { cookie: cookieA2 });
-  check("sent mailbox returns emails", sent.status === 200 && (sent.data?.emails?.length || 0) >= 1);
-  const emailId = sent.data?.emails?.[0]?.id;
+  const drafts = await request("GET", "/api/emails?folder=drafts", { cookie: cookieA2 });
+  check("drafts mailbox returns the saved email", drafts.status === 200 && (drafts.data?.emails?.length || 0) >= 1);
+  const email = drafts.data?.emails?.[0];
+  check("email is not labeled sent without provider acceptance", email?.delivery_status === "draft" || email?.delivery_status === "provider_accepted", `status=${email?.delivery_status}`);
+  const emailId = email?.id;
   if (emailId) {
     const star = await request("PATCH", `/api/emails?id=${emailId}`, { cookie: cookieA2, body: { starred: 1 } });
     check("toggle email star", star.status === 200, `status=${star.status}`);

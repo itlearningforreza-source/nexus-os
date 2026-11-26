@@ -13,7 +13,7 @@ type Toast = {
 };
 
 const ToastContext = React.createContext<{
-  toast: (t: Omit<Toast, "id">) => void;
+  toast: (_t: Omit<Toast, "id">) => void;
 } | null>(null);
 
 export function useToast() {

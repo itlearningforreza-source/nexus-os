@@ -20,7 +20,7 @@ export default async function LogoutPage() {
         maxAge: 0,
       });
       return res;
-    } catch {}
+    } catch { /* ignore */ }
   }
 
   redirect("/login");

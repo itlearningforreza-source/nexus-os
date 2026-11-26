@@ -107,7 +107,7 @@ export function Switch({
   label,
 }: {
   checked: boolean;
-  onCheckedChange: (v: boolean) => void;
+  onCheckedChange: (_v: boolean) => void;
   label?: string;
 }) {
   return (
@@ -137,7 +137,7 @@ export function Checkbox({
   onCheckedChange,
 }: {
   checked: boolean;
-  onCheckedChange: (v: boolean) => void;
+  onCheckedChange: (_v: boolean) => void;
 }) {
   return (
     <input

@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { getDb } from "@/lib/db";
+
 import { NewOfficeClient } from "./new-office-client";
 
 export const dynamic = "force-dynamic";

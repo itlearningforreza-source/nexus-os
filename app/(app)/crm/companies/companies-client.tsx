@@ -75,7 +75,7 @@ export function CompaniesClient({ initialCreateOpen = false }: { initialCreateOp
     { key: "health", label: "Health", render: (c) => <Badge tone={healthTone[c.health] || "neutral"}>{c.health}</Badge> },
     {
       key: "actions", label: "",
-      render: (c) => (
+      render: (_c) => (
         <span className="flex justify-end"><Button variant="ghost" size="icon"><Icon name="more" size={16} /></Button></span>
       ),
     },

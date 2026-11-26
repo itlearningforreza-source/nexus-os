@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS users (
   onboarded INTEGER DEFAULT 0,
   phone TEXT,
   preferences TEXT DEFAULT '{}',
+  mfa_enabled INTEGER DEFAULT 0 CHECK (mfa_enabled IN (0, 1)),
+  mfa_secret TEXT,
+  mfa_backup_hashes TEXT DEFAULT '[]',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -374,6 +377,9 @@ CREATE TABLE IF NOT EXISTS emails (
   read INTEGER DEFAULT 0 CHECK (read IN (0, 1)),
   starred INTEGER DEFAULT 0 CHECK (starred IN (0, 1)),
   user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  delivery_status TEXT DEFAULT 'draft',
+  provider_message_id TEXT,
+  failure_reason TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -414,6 +420,18 @@ CREATE TABLE IF NOT EXISTS office_documents (
   version INTEGER DEFAULT 1 CHECK (version >= 1),
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  key TEXT NOT NULL,
+  size INTEGER DEFAULT 0 CHECK (size >= 0),
+  mime_type TEXT,
+  uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  folder TEXT DEFAULT 'uploads',
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 -- ---------------------------------------------------------------------------
@@ -474,3 +492,36 @@ CREATE INDEX IF NOT EXISTS idx_team_members_user ON team_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_office_documents_org ON office_documents(organization_id);
 CREATE INDEX IF NOT EXISTS idx_office_documents_owner ON office_documents(owner_id);
 CREATE INDEX IF NOT EXISTS idx_office_documents_kind ON office_documents(kind);
+
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'succeeded', 'failed', 'dead')),
+  payload TEXT NOT NULL,
+  attempts INTEGER DEFAULT 0 CHECK (attempts >= 0),
+  max_attempts INTEGER DEFAULT 5 CHECK (max_attempts >= 1),
+  run_at TEXT NOT NULL,
+  timeout_ms INTEGER DEFAULT 30000 CHECK (timeout_ms > 0),
+  idempotency_key TEXT,
+  last_error TEXT,
+  logs TEXT DEFAULT '[]',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, run_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_idempotency ON jobs(organization_id, type, idempotency_key);
+
+CREATE TABLE IF NOT EXISTS invoice_corrections (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_files_org ON files(organization_id);
+CREATE INDEX IF NOT EXISTS idx_files_uploaded_by ON files(uploaded_by);
+CREATE INDEX IF NOT EXISTS idx_files_folder ON files(folder);

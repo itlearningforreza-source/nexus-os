@@ -1,4 +1,5 @@
 import pino from "pino";
+import { clientIp } from "./client-ip";
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 const logLevel = process.env.LOG_LEVEL || (isDevelopment ? "debug" : "info");
@@ -43,9 +44,7 @@ export function logApiRequest(req: Request, userId?: string, orgId?: string) {
       userId,
       orgId,
       userAgent: req.headers.get("user-agent"),
-      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        req.headers.get("x-real-ip") ||
-        "unknown",
+      ip: clientIp(req),
     },
     "API Request"
   );

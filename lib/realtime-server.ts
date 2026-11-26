@@ -1,7 +1,9 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
-import { createServer, Server as HttpServer } from 'http';
+import { Server as HttpServer } from 'http';
 import { verifyToken } from './auth';
 import { getDb } from './db';
+import { logger } from './logger';
+import crypto from 'crypto';
 
 // Extend Socket with custom data
 interface AuthenticatedSocket extends Socket {
@@ -54,6 +56,18 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
         return next(new Error('User not found'));
       }
 
+      // Revocation: mirror lib/auth.getCurrentUser - the sessions table is the
+      // source of truth, so logout / password change kill realtime connections.
+      const session = db.prepare('SELECT id, expires_at FROM sessions WHERE user_id = ?').get(userId) as
+        { id: string; expires_at: string } | undefined;
+      if (!session) {
+        return next(new Error('Session not active'));
+      }
+      const exp = new Date(String(session.expires_at).replace(" ", "T") + "Z");
+      if (isNaN(exp.getTime()) || exp.getTime() < Date.now()) {
+        return next(new Error('Session expired'));
+      }
+
       socket.data.userId = user.id;
       socket.data.orgId = user.organization_id;
       socket.data.userName = user.name;
@@ -70,7 +84,7 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
   io.on('connection', (socket: AuthenticatedSocket) => {
     const { userId, orgId, userName } = socket.data;
     
-    console.log(`User connected: ${userName} (${userId}) to org ${orgId}`);
+    logger.info({ userId, userName, orgId }, 'User connected');
 
     // Join user's personal room for direct messages
     socket.join(`user:${userId}`);
@@ -186,7 +200,7 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
     });
 
     socket.on('disconnect', (reason) => {
-      console.log(`User disconnected: ${socket.data.userName} (${reason})`);
+      logger.info({ userId: socket.data.userId, userName: socket.data.userName, reason }, 'User disconnected');
       
       // Notify others user went offline
       io?.to(`org:${socket.data.orgId}`).emit('presence:update', {
@@ -197,7 +211,7 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
     });
   });
 
-  console.log('Socket.io server initialized');
+  logger.info('Socket.io server initialized');
   return io;
 }
 
@@ -236,7 +250,7 @@ export async function sendNotification(
 ) {
   try {
     const db = getDb();
-    const id = crypto.randomUUID();
+    const _id = crypto.randomUUID();
     
     // Save to DB
     db.prepare(
@@ -288,5 +302,3 @@ export async function broadcastNotification(
     console.error('Failed to broadcast notification:', error);
   }
 }
-
-import crypto from 'crypto';

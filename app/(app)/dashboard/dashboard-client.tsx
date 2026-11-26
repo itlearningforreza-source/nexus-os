@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -20,7 +19,7 @@ const PipelineBars = dynamic(() => import("@/components/charts").then((m) => m.P
   ssr: false,
   loading: () => <Skeleton className="h-[220px] w-full" />,
 });
-const DonutChart = dynamic(() => import("@/components/charts").then((m) => m.DonutChart), {
+const _DonutChart = dynamic(() => import("@/components/charts").then((m) => m.DonutChart), {
   ssr: false,
   loading: () => <Skeleton className="h-[200px] w-full" />,
 });
@@ -31,7 +30,7 @@ const WeeklyChart = dynamic(() => import("@/components/charts").then((m) => m.We
 
 export function DashboardClient({ user, stats, userById }: { user: any; stats: any; userById: any }) {
   const router = useRouter();
-  const toast = useToast();
+  const _toast = useToast();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
@@ -51,7 +50,7 @@ export function DashboardClient({ user, stats, userById }: { user: any; stats: a
         <h1 className="h1">
           {greeting}, {user.name.split(" ")[0]}.
         </h1>
-        <p className="mt-1 caption">Here's what's happening across Acme Corporation today.</p>
+        <p className="mt-1 caption">Here is what is happening across Acme Corporation today.</p>
       </div>
 
       {/* KPI cards */}

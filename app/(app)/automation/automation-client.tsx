@@ -18,7 +18,7 @@ const TRIGGERS = [
   "webhook",
 ];
 
-const ACTIONS = [
+const _ACTIONS = [
   "create_record",
   "update_record",
   "send_email",

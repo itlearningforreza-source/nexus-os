@@ -1,5 +1,7 @@
-import NextAuth from 'next-auth';
-import SAMLProvider from 'next-auth/providers/saml';
+// SAML SSO Configuration for NextAuth v4
+// Note: NextAuth v4 does not have built-in SAML provider.
+// This module provides configuration structure for SAML integration.
+// For production, use @auth/saml-jose (when available) or a custom SAML provider.
 
 const SAML_PROVIDERS = {
   okta: {
@@ -42,16 +44,25 @@ interface SAMLConfig {
   certificate: string | undefined;
 }
 
-function createSAMLProvider(config: SAMLConfig) {
+interface SAMLProviderConfig extends SAMLConfig {
+  audience: string;
+  attributeMapping: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    groups: string;
+  };
+}
+
+/**
+ * Creates a SAML provider configuration object
+ * Note: This is a configuration structure, not a NextAuth provider.
+ * A custom SAML provider implementation is required for actual use.
+ */
+export function createSAMLProviderConfig(config: SAMLConfig): SAMLProviderConfig {
   return {
-    id: config.id,
-    name: config.name,
-    type: 'saml' as const,
-    issuer: config.issuer,
-    callbackUrl: config.callbackUrl,
-    certificate: config.certificate,
+    ...config,
     audience: 'nexus-os',
-    // Attribute mapping for SAML
     attributeMapping: {
       email: 'email',
       firstName: 'firstName',
@@ -61,62 +72,70 @@ function createSAMLProvider(config: SAMLConfig) {
   };
 }
 
-const samlProviders = Object.entries(SAML_PROVIDERS)
-  .filter(([, config]) => config.issuer && config.certificate)
-  .map(([, config]) => createSAMLProvider(config));
+/**
+ * Get configured SAML providers
+ * Returns configuration objects that can be used with a custom SAML provider
+ */
+export function getConfiguredSAMLProviders(): SAMLProviderConfig[] {
+  return Object.entries(SAML_PROVIDERS)
+    .filter(([, config]) => config.issuer && config.certificate)
+    .map(([, config]) => createSAMLProviderConfig(config));
+}
 
-// Only include providers that are configured
-const providers = samlProviders.length > 0 ? samlProviders : [];
-
-export const authConfig = {
-  providers,
-  callbacks: {
-    async signIn({ user, account, profile }) {
-      if (!account || account.provider !== 'saml') return true;
-      
-      // Map SAML attributes to user
-      // Create/update user in DB
-      // This would typically:
-      // 1. Find user by email (from SAML)
-      // 2. Update user attributes from SAML
-      // 3. Handle group/role mapping
-      // 4. Create user if not exists (JIT provisioning)
-      
-      return true;
-    },
-    async jwt({ token, account, profile, user }) {
-      if (account) {
-        token.saml = {
-          provider: account.provider,
-          nameID: account.providerAccountId,
-        };
-      }
-      if (profile) {
-        token.samlAttributes = profile;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token.saml) {
-        (session as any).saml = token.saml;
-      }
-      if (token.samlAttributes) {
-        (session as any).samlAttributes = token.samlAttributes;
-      }
-      return session;
-    },
+/**
+ * SAML authentication configuration callbacks
+ * These can be used with a custom SAML provider implementation
+ */
+export const samlCallbacks = {
+  async signIn({ user: _user, account, profile: _profile }: { user: any; account: any; profile: any }) {
+    if (!account || account.provider !== 'saml') return true;
+    
+    // Map SAML attributes to user
+    // Create/update user in DB
+    // This would typically:
+    // 1. Find user by email (from SAML)
+    // 2. Update user attributes from SAML
+    // 3. Handle group/role mapping
+    // 4. Create user if not exists (JIT provisioning)
+    
+    return true;
   },
-  events: {
-    async createUser({ user }) {
-      // User created via SAML JIT provisioning
-      console.log('New SAML user created:', user.email);
-    },
-    async linkAccount({ user, account }) {
-      // Account linked
-      console.log('SAML account linked for:', user.email);
-    },
+  async jwt({ token, account, profile, user: _user }: { token: any; account?: any; profile?: any; user?: any }) {
+    if (account) {
+      token.saml = {
+        provider: account.provider,
+        nameID: account.providerAccountId,
+      };
+    }
+    if (profile) {
+      token.samlAttributes = profile;
+    }
+    return token;
+  },
+  async session({ session, token }: { session: any; token: any }) {
+    if (token.saml) {
+      (session as any).saml = token.saml;
+    }
+    if (token.samlAttributes) {
+      (session as any).samlAttributes = token.samlAttributes;
+    }
+    return session;
+  },
+};
+
+/**
+ * SAML authentication events
+ */
+export const samlEvents = {
+  async createUser({ user }: { user: any }) {
+    // User created via SAML JIT provisioning
+    console.log('New SAML user created:', user.email);
+  },
+  async linkAccount({ user, account: _account }: { user: any; account: any }) {
+    // Account linked
+    console.log('SAML account linked for:', user.email);
   },
 };
 
 export { SAML_PROVIDERS };
-export type { SAMLProviderId };
+export type { SAMLProviderId, SAMLProviderConfig };

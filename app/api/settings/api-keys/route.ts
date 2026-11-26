@@ -3,6 +3,8 @@ import crypto from "crypto";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { logAudit, isAdminRole } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 
 function publicKey(k: any) {
   return { id: k.id, name: k.name, key_prefix: k.key_prefix, permissions: JSON.parse(k.permissions || "[]"), created_at: k.created_at, last_used: k.last_used, revoked: k.revoked };
@@ -32,6 +34,10 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
+  const limited = await rateLimit(`apikeys-create:${user.id}`, { limit: 5, windowMs: 60_000, key: "apikeys-create", fail: "closed" });
+  if (!limited.allowed) {
+    return NextResponse.json({ error: "Too many API keys created. Try again later." }, { status: 429 });
+  }
   const name = String(body?.name || "").trim().slice(0, 100);
   if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
 
@@ -47,7 +53,7 @@ export async function POST(req: Request) {
   db.prepare(
     "INSERT INTO api_keys (id, organization_id, name, key_prefix, secret_hash, permissions, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))"
   ).run(id, user.organization_id, name, full.slice(0, 10), crypto.createHash("sha256").update(full).toString(), JSON.stringify(cleanPerms), user.id);
-  logAudit(user, "Create", "api_key", id, req.headers.get("x-forwarded-for") || "");
+  logAudit(user, "Create", "api_key", id, clientIp(req));
   return NextResponse.json({ ok: true, key: { ...publicKey(db.prepare("SELECT * FROM api_keys WHERE id = ?").get(id)), secret: full } });
 }
 
@@ -69,6 +75,6 @@ export async function PATCH(req: Request) {
   const db = getDb();
   const result = db.prepare("UPDATE api_keys SET revoked = 1 WHERE id = ? AND organization_id = ?").run(id, user.organization_id);
   if (!result.changes) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  logAudit(user, "Revoke", "api_key", id, req.headers.get("x-forwarded-for") || "");
+  logAudit(user, "Revoke", "api_key", id, clientIp(req));
   return NextResponse.json({ ok: true });
 }

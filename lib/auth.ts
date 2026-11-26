@@ -13,6 +13,11 @@ function getSecret(): Uint8Array {
       "AUTH_SECRET must be set to a strong, unique value in production. Refusing to start with a default secret."
     );
   }
+  if (process.env.NODE_ENV === "production" && secret.length < 32) {
+    throw new Error(
+      "AUTH_SECRET must be set to a strong, unique value in production. Refusing to start with a default secret."
+    );
+  }
   const effective = secret || "nexus-os-dev-secret-key-change-me";
   return new TextEncoder().encode(effective);
 }
@@ -39,6 +44,20 @@ export function sessionCookieName() {
   return "nexus_token";
 }
 
+export function hashSessionToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function sessionCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict" as const,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  };
+}
+
 export async function createSession(userId: string) {
   const token = await createToken(userId);
   const db = getDb();
@@ -48,7 +67,7 @@ export async function createSession(userId: string) {
     .slice(0, 19);
   db.prepare(
     "INSERT INTO sessions (id, user_id, token, created_at, expires_at) VALUES (?, ?, ?, datetime('now'), ?)"
-  ).run(crypto.randomUUID(), userId, token, expires);
+  ).run(crypto.randomUUID(), userId, hashSessionToken(token), expires);
   return token;
 }
 
@@ -68,10 +87,14 @@ export async function getCurrentUser() {
   const db = getDb();
   // The sessions table is the source of truth for whether a token is still valid.
   // This enables logout / logout-all / password-change to revoke tokens server-side.
+  const tokenHash = hashSessionToken(token);
   const session = db
-    .prepare("SELECT id, expires_at FROM sessions WHERE token = ? AND user_id = ?")
-    .get(token, userId) as any;
+    .prepare("SELECT id, token, expires_at FROM sessions WHERE user_id = ? AND (token = ? OR token = ?)")
+    .get(userId, tokenHash, token) as { id: string; token: string; expires_at: string } | undefined;
   if (!session || sessionExpired(session.expires_at)) return null;
+  if (session.token === token) {
+    db.prepare("UPDATE sessions SET token = ? WHERE id = ?").run(tokenHash, session.id);
+  }
 
   const user = db
     .prepare(
@@ -88,13 +111,14 @@ export async function requireUser() {
 
 export function revokeSessionByToken(token: string) {
   const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+  db.prepare("DELETE FROM sessions WHERE token = ? OR token = ?").run(hashSessionToken(token), token);
 }
 
 export function revokeAllSessionsForUser(userId: string, exceptToken?: string) {
   const db = getDb();
   if (exceptToken) {
-    db.prepare("DELETE FROM sessions WHERE user_id = ? AND token != ?").run(userId, exceptToken);
+    const hash = hashSessionToken(exceptToken);
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND token != ? AND token != ?").run(userId, hash, exceptToken);
   } else {
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
   }

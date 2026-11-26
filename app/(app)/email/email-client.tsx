@@ -40,7 +40,7 @@ function timeFormat(iso?: string) {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-export function EmailClient({ user }: { user: any }) {
+export function EmailClient({ user: _user }: { user: any }) {
   const toast = useToast();
   const [folder, setFolder] = React.useState("inbox");
   const [emails, setEmails] = React.useState<Email[]>([]);

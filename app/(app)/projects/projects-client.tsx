@@ -1,17 +1,17 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+
 import { Icon } from "@/components/ui/icon";
-import { Button, Badge, Input, Select, Spinner } from "@/components/ui/primitive";
+import { Button, Input, Select, Spinner } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
 import { Modal } from "@/components/ui/overlay";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { cn, formatDate } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { KanbanBoard } from "@/components/projects/kanban";
 
-const healthTone: Record<string, "green" | "yellow" | "red"> = { green: "green", yellow: "yellow", red: "red" };
+const _healthTone: Record<string, "green" | "yellow" | "red"> = { green: "green", yellow: "yellow", red: "red" };
 
 export function ProjectsClient({ projects, users, companies, tasks, initialCreateOpen = false, initialTaskOpen = false }: any) {
   const toast = useToast();

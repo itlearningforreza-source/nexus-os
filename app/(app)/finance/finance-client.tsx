@@ -10,7 +10,6 @@ import { Modal } from "@/components/ui/overlay";
 import { useToast } from "@/components/ui/toast";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { cn } from "@/lib/utils";
 
 const DonutChart = dynamic(() => import("@/components/charts").then((m) => m.DonutChart), {
   ssr: false,

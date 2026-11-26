@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { Button, Badge } from "@/components/ui/primitive";
 import { Modal } from "@/components/ui/overlay";
-import { Input, Textarea, Select } from "@/components/ui/primitive";
+import { Input, Select } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
 
@@ -44,7 +44,6 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function CalendarClient({
   events,
-  user,
   initialCreateOpen = false,
 }: {
   events: any[];
@@ -55,7 +54,7 @@ export function CalendarClient({
   const [view, setView] = React.useState<"month" | "week" | "agenda">("month");
   const [currentDate, setCurrentDate] = React.useState(new Date());
   const [showCreate, setShowCreate] = React.useState(initialCreateOpen);
-  const [selectedDate, setSelectedDate] = React.useState<Date | null>(null);
+  const [_selectedDate, setSelectedDate] = React.useState<Date | null>(null);
 
   const [form, setForm] = React.useState({
     title: "",

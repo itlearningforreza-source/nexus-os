@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { logger, logAuditEvent, logError } from "@/lib/logger";
+import { logAuditEvent, logError } from "@/lib/logger";
 
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -13,7 +13,7 @@ export async function authedUser() {
 }
 
 export function withOrg<T>(user: any, rows: T[]): T[] {
-  const db = getDb();
+  const _db = getDb();
   return rows.filter((r: any) => r.organization_id === user.organization_id);
 }
 
@@ -45,7 +45,7 @@ export function handleApiError(error: unknown, context: string): NextResponse {
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
-export async function withErrorHandling<T>(
+export async function withErrorHandling<_T>(
   handler: () => Promise<NextResponse>,
   context: string
 ): Promise<NextResponse> {

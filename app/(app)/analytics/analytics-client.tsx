@@ -1,9 +1,8 @@
 "use client";
 
-import * as React from "react";
 import { PageHeader } from "@/components/ui/page";
 import { Badge } from "@/components/ui/primitive";
-import { Icon } from "@/components/ui/icon";
+
 import {
   AreaChart,
   Area,

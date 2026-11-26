@@ -46,7 +46,7 @@ export const ERROR = {
 } as const;
 
 export interface WorkbookLike {
-  getCell(sheet: string, row: number, col: number): CellValue;
+  getCell(_sheet: string, _row: number, _col: number): CellValue;
   sheetNames(): string[];
 }
 

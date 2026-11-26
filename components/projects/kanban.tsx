@@ -4,7 +4,6 @@ import * as React from "react";
 import { Icon } from "@/components/ui/icon";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatDate } from "@/lib/utils";
-import { Button } from "@/components/ui/primitive";
 
 const COLUMNS = ["Backlog", "Todo", "In Progress", "Review", "Done"];
 const colColor: Record<string, string> = {
@@ -24,8 +23,8 @@ const prioTone: Record<string, string> = {
 export function KanbanBoard({ tasks, users, onMove, onCreateTask }: {
   tasks: any[];
   users: { id: string; name: string; avatar_color: string }[];
-  onMove: (id: string, status: string) => void;
-  onCreateTask: (status: string) => void;
+  onMove: (_id: string, _status: string) => void;
+  onCreateTask: (_status: string) => void;
 }) {
   const [dragging, setDragging] = React.useState<string | null>(null);
   const [overCol, setOverCol] = React.useState<string | null>(null);

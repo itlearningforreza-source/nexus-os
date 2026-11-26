@@ -1,4 +1,5 @@
-import { authenticator } from 'otplib';
+import { generateSecret, verifySync } from 'otplib/functional';
+import { generateTOTP } from '@otplib/uri';
 import QRCode from 'qrcode';
 import crypto from 'crypto';
 
@@ -7,15 +8,19 @@ const MFA_ISSUER = 'Nexus OS';
 /**
  * Generate a new MFA secret for a user
  */
-export function generateMFASecret(userEmail: string): string {
-  return authenticator.generateSecret();
+export function generateMFASecret(_userEmail: string): string {
+  return generateSecret();
 }
 
 /**
  * Generate QR code for MFA setup
  */
 export async function getMFAQRCode(userEmail: string, secret: string): Promise<string> {
-  const otpauth = authenticator.keyuri(userEmail, MFA_ISSUER, secret);
+  const otpauth = generateTOTP({
+    issuer: MFA_ISSUER,
+    label: userEmail,
+    secret,
+  });
   return QRCode.toDataURL(otpauth);
 }
 
@@ -24,7 +29,9 @@ export async function getMFAQRCode(userEmail: string, secret: string): Promise<s
  */
 export function verifyMFAToken(secret: string, token: string): boolean {
   try {
-    return authenticator.check(token, secret);
+    // Tolerance: allow 1 step drift for TOTP codes the browser shows near the boundary.
+    const result = verifySync({ token, secret, epochTolerance: 1 });
+    return result.valid;
   } catch {
     return false;
   }

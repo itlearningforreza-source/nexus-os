@@ -4,11 +4,9 @@ import { config } from 'dotenv';
 // Load environment variables
 config();
 
-const { Pool } = pg;
-
 // Determine database type
 const USE_POSTGRES = process.env.USE_POSTGRES === 'true';
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const _IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 // PostgreSQL Pool (for production)
 let pgPool: pg.Pool | null = null;

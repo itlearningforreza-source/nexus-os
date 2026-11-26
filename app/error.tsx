@@ -34,6 +34,9 @@ export default function Error({
           Dashboard
         </a>
       </div>
+      <p className="mt-5 text-sm text-ink-faint" title={error?.message}>
+        {error?.message || "Unexpected error."}
+      </p>
     </div>
   );
 }

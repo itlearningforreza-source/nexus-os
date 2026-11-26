@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/toast";
 
 export function GeneralSettingsClient({
   org,
-  user,
+  user: _user,
 }: {
   org: any;
   user: any;

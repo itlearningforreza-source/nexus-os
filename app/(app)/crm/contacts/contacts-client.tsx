@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { Button, Badge, Input, Select, Spinner } from "@/components/ui/primitive";
-import { PageHeader, EmptyState } from "@/components/ui/page";
+import { PageHeader } from "@/components/ui/page";
 import { DataTable, type Column } from "@/components/ui/datatable";
 import { Modal } from "@/components/ui/overlay";
 import { Avatar } from "@/components/ui/avatar";

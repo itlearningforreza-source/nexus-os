@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/primitive";
-import { Dropdown, DropdownItem, Tooltip } from "@/components/ui/overlay";
+
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { parseContent, presentationTemplate, uid, type Slide, type PresentationData } from "@/lib/office";
@@ -57,7 +57,7 @@ export function PresentationEditor({ doc }: { doc: Doc }) {
     [slides, title, doc.id]
   );
 
-  const saveNow = async () => {
+  const _saveNow = async () => {
     setSaveState("saving");
     try {
       const res = await fetch(`/api/office?id=${doc.id}`, {

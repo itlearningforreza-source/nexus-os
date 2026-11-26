@@ -6,9 +6,10 @@ import bcrypt from "bcryptjs";
 
 const dataDir = path.join(process.cwd(), "data");
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-const dbPath = path.join(dataDir, "nexus.db");
+const dbPath = process.env.DATABASE_PATH || path.join(dataDir, "nexus.db");
 if (fs.existsSync(dbPath)) fs.rmSync(dbPath);
 // Remove stale WAL/SHM files so a fresh seed starts clean.
+// eslint-disable-next-line no-unused-vars -- intentional: keep loop below.
 for (const ext of ["-wal", "-shm"]) {
   const p = dbPath + ext;
   if (fs.existsSync(p)) fs.rmSync(p, { force: true });

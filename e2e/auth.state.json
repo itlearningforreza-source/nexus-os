@@ -1,0 +1,19 @@
+{
+  "cookies": [
+    {
+      "name": "nexus_token",
+      "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmMzRlYTkxNi04MWIxLTQ1ZDQtYWQ3NC0zMTU4YTdkYmEwNmEiLCJqdGkiOiJhYzRhOWVlYS04NzRkLTRlYzktYWYzNi1jYjg1YjM4ZDYyMjAiLCJpYXQiOjE3OTU1MDk1MTIsImV4cCI6MTc5NjExNDMxMn0.hzvT8TLvuAFqISj3gSqFE3DVL5vqkhAM1yS1CglojyQ",
+      "domain": "localhost",
+      "path": "/",
+      "sameSite": "Lax",
+      "httpOnly": true,
+      "secure": false
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:3001",
+      "localStorage": []
+    }
+  ]
+}

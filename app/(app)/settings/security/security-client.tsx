@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/primitive";
 import { useToast } from "@/components/ui/toast";
 
 export function SecuritySettingsClient({
-  user,
+  user: _user,
   sessions,
 }: {
   user: any;

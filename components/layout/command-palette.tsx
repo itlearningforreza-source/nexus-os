@@ -114,7 +114,7 @@ export function CommandPalette({
   if (!open) return null;
   const flatIdx = () => {
     let count = 0;
-    for (const [g, items] of Object.entries(grouped)) {
+    for (const [_g, items] of Object.entries(grouped)) {
       for (const it of items) {
         if (count === idx) return it;
         count++;
@@ -176,7 +176,7 @@ export function CommandPalette({
             ))}
             {filtered.length === 0 && (
               <div className="px-4 py-8 text-center text-sm text-ink-faint">
-                No results for "{query}"
+                No results for {query}
               </div>
             )}
           </div>

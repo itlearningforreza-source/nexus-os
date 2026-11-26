@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { Button, Badge, Skeleton } from "@/components/ui/primitive";
+import { Button, Badge } from "@/components/ui/primitive";
 import { PageHeader, EmptyState, LoadingBlock } from "@/components/ui/page";
 import { PageTabs } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";

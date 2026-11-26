@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { getDb } from "@/lib/db";
-import { createSession, sessionCookieName } from "@/lib/auth";
+import { createSession, sessionCookieName, sessionCookieOptions } from "@/lib/auth";
 import { logAudit } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,12 +18,9 @@ export async function POST(req: Request) {
   }
   const { name, email, password, organization } = body || {};
   const db = getDb();
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+  const ip = clientIp(req);
 
-  const limited = rateLimit(ip, { limit: 10, windowMs: 60_000, key: "register" });
+  const limited = await rateLimit(ip, { limit: 10, windowMs: 60_000, key: "register", fail: "closed" });
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
   }
@@ -37,8 +35,11 @@ export async function POST(req: Request) {
   if (!EMAIL_RE.test(normalizedEmail)) {
     return NextResponse.json({ error: "Please provide a valid email address" }, { status: 400 });
   }
-  if (String(password).length < 6) {
-    return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
+  if (String(password).length < 8) {
+    return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+  }
+  if (String(password).length < 10) {
+    return NextResponse.json({ error: "Password is too short. Use at least 10 characters for stronger security." }, { status: 400 });
   }
   if (String(password).length > 128) {
     return NextResponse.json({ error: "Password is too long" }, { status: 400 });
@@ -77,12 +78,6 @@ export async function POST(req: Request) {
   logAudit({ id: userId, organization_id: orgId }, "Register", "auth", userId, ip);
 
   const res = NextResponse.json({ ok: true, user: { id: userId, name: userName, email: normalizedEmail } });
-  res.cookies.set(sessionCookieName(), token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(sessionCookieName(), token, sessionCookieOptions());
   return res;
 }

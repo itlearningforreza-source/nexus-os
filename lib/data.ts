@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { logger, logError } from "./logger";
 
 export function getCount(db: any, table: string, orgId: string, where = "") {
   const row = db
@@ -160,10 +161,13 @@ export function searchAll(orgId: string, q: string, limit = 8) {
     params.push(limit);
     try {
       return db.prepare(query).all(...params);
-    } catch {
+    } catch (err) {
+      // Never silently ignore failures: log and degrade to an empty result set.
+      logError(err as Error, { action: "search", object: q });
       return [];
     }
   };
+  logger.debug({ action: "search", orgId, term, limit });
   out.companies = tryQuery(
     `SELECT id, name, industry, 'Company' type FROM companies WHERE organization_id = ? AND (name LIKE ? OR industry LIKE ?) LIMIT ?`
   );

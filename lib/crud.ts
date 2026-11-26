@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/api";
-import { logger, logPerformance, logError } from "@/lib/logger";
+import { hasPermission, TABLE_RESOURCES } from "@/lib/permissions";
+import { clientIp } from "@/lib/client-ip";
+import { logPerformance, logError } from "@/lib/logger";
 import crypto from "crypto";
 
 type Field = { name: string; type?: "text" | "int" | "real" | "json" | "date"; default?: any };
@@ -16,11 +18,7 @@ async function readJsonBody(req: Request): Promise<Record<string, any> | null> {
   }
 }
 
-function getClientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
-}
+
 
 export function crudHandlers(table: string, {
   searchFields = [],
@@ -31,6 +29,14 @@ export function crudHandlers(table: string, {
   defaultOrder?: string;
   allowedFields: (string | Field)[];
 }) {
+  const resource = TABLE_RESOURCES[table];
+  function forbidden(user: { role?: string }, action: "read" | "create" | "update" | "delete") {
+    if (!resource) return null;
+    const permission = `${resource}.${action}`;
+    if (hasPermission(user.role, permission)) return null;
+    return NextResponse.json({ error: "Forbidden", permission }, { status: 403 });
+  }
+
   const fieldMap: Record<string, Field> = {};
   for (const f of allowedFields) {
     if (typeof f === "string") fieldMap[f] = { name: f };
@@ -41,11 +47,13 @@ export function crudHandlers(table: string, {
     const start = Date.now();
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const denied = forbidden(user, "read");
+    if (denied) return denied;
     
     const db = getDb();
     const url = new URL(req.url);
     const singleId = url.searchParams.get("id");
-    const ip = getClientIp(req);
+    const ip = clientIp(req);
     
     try {
       if (singleId) {
@@ -98,8 +106,10 @@ export function crudHandlers(table: string, {
     const start = Date.now();
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const denied = forbidden(user, "create");
+    if (denied) return denied;
     
-    const ip = getClientIp(req);
+    const ip = clientIp(req);
     
     try {
       const body = await readJsonBody(req);
@@ -119,6 +129,11 @@ export function crudHandlers(table: string, {
         } else if (def !== undefined) {
           data[name] = def;
         }
+        // Data-integrity: an empty string in a foreign-key column means "no FK" —
+        // storing "" would violate the FK constraint. Normalize to NULL.
+        if (typeof data[name] === "string" && data[name] === "" && /_id$/.test(name)) {
+          data[name] = null;
+        }
       }
       
       data.created_at = new Date().toISOString().replace("T", " ").slice(0, 19);
@@ -127,7 +142,7 @@ export function crudHandlers(table: string, {
       }
       
       const keys = Object.keys(data);
-      db.prepare(`INSERT INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...keys.map((k) => data[k]));
+      db.prepare(`INSERT INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...keys.map((k) => (data[k] === undefined ? null : data[k])));
       
       logPerformance(`POST ${table}`, Date.now() - start, { table, id, userId: user.id });
       logAudit(user, "Create", table, id, ip);
@@ -142,8 +157,10 @@ export function crudHandlers(table: string, {
     const start = Date.now();
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const denied = forbidden(user, "update");
+    if (denied) return denied;
     
-    const ip = getClientIp(req);
+    const ip = clientIp(req);
     
     try {
       const db = getDb();
@@ -154,8 +171,11 @@ export function crudHandlers(table: string, {
       const body = await readJsonBody(req);
       if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
       
-      const existing = db.prepare(`SELECT * FROM ${table} WHERE id = ? AND organization_id = ?`).get(id, user.organization_id);
+      const existing = db.prepare(`SELECT * FROM ${table} WHERE id = ? AND organization_id = ?`).get(id, user.organization_id) as { status?: string } | undefined;
       if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      if (table === "invoices" && (existing.status === "Paid" || existing.status === "Cancelled")) {
+        return NextResponse.json({ error: "Finalized invoices cannot be modified. Record a correction instead." }, { status: 409 });
+      }
       
       const sets: string[] = [];
       const params: any[] = [];
@@ -196,8 +216,10 @@ export function crudHandlers(table: string, {
     const start = Date.now();
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const denied = forbidden(user, "delete");
+    if (denied) return denied;
     
-    const ip = getClientIp(req);
+    const ip = clientIp(req);
     
     try {
       const db = getDb();
@@ -205,6 +227,12 @@ export function crudHandlers(table: string, {
       const id = url.searchParams.get("id");
       
       if (id) {
+        if (table === "invoices") {
+          const existing = db.prepare("SELECT status FROM invoices WHERE id = ? AND organization_id = ?").get(id, user.organization_id) as { status?: string } | undefined;
+          if (existing && (existing.status === "Paid" || existing.status === "Cancelled")) {
+            return NextResponse.json({ error: "Finalized invoices cannot be deleted." }, { status: 409 });
+          }
+        }
         const result = db.prepare(`DELETE FROM ${table} WHERE id = ? AND organization_id = ?`).run(id, user.organization_id);
         if (!result.changes) return NextResponse.json({ error: "Not found" }, { status: 404 });
         logPerformance(`DELETE ${table} (single)`, Date.now() - start, { table, id, userId: user.id });

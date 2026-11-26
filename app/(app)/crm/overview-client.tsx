@@ -1,13 +1,12 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { Button, Badge } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
 import { Avatar } from "@/components/ui/avatar";
-import { formatCurrency, timeAgo } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 export function CrmOverview({ stats, recentCompanies, recentContacts, topDeals }: any) {
   const router = useRouter();

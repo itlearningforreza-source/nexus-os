@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cn, downloadCsv } from "@/lib/utils";
 import { Icon, type IconName } from "../ui/icon";
-import { Button, Badge, Checkbox } from "../ui/primitive";
+import { Button, Checkbox } from "../ui/primitive";
 import { EmptyState } from "../ui/page";
 import { Skeleton } from "../ui/primitive";
 
@@ -11,7 +11,7 @@ export type Column<T> = {
   key: string;
   label: string;
   exportKey?: string;
-  render?: (row: T) => React.ReactNode;
+  render?: (_row: T) => React.ReactNode;
   sortable?: boolean;
   className?: string;
 };
@@ -19,7 +19,7 @@ export type Column<T> = {
 export type BulkAction = {
   label: string;
   icon?: IconName;
-  onClick: (ids: string[]) => void;
+  onClick: (_ids: string[]) => void;
   variant?: "secondary" | "danger";
 };
 
@@ -45,13 +45,13 @@ export function DataTable<T extends { id: string }>({
   loading?: boolean;
   searchable?: boolean;
   searchPlaceholder?: string;
-  onSearch?: (q: string) => void;
-  onRowClick?: (row: T) => void;
+  onSearch?: (_q: string) => void;
+  onRowClick?: (_row: T) => void;
   toolbar?: React.ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
   selectable?: boolean;
-  onSelectionChange?: (ids: string[]) => void;
+  onSelectionChange?: (_ids: string[]) => void;
   bulkActions?: BulkAction[];
   exportFileName?: string;
   pageSize?: number;

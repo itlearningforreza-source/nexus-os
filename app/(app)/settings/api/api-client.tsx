@@ -3,7 +3,7 @@
 import * as React from "react";
 import { PageHeader } from "@/components/ui/page";
 import { Button, Input } from "@/components/ui/primitive";
-import { Badge } from "@/components/ui/primitive";
+
 import { useToast } from "@/components/ui/toast";
 
 type ApiKey = {
@@ -15,7 +15,7 @@ type ApiKey = {
   last_used?: string | null;
 };
 
-export function ApiSettingsClient({ user }: { user: any }) {
+export function ApiSettingsClient({ user: _user }: { user: any }) {
   const toast = useToast();
   const [keys, setKeys] = React.useState<ApiKey[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -30,6 +30,7 @@ export function ApiSettingsClient({ user }: { user: any }) {
       .then((d) => { if (Array.isArray(d.keys)) setKeys(d.keys); })
       .catch(() => toast({ title: "Failed to load API keys", variant: "error" }))
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount
   }, []);
 
   const createKey = async () => {
@@ -109,7 +110,7 @@ export function ApiSettingsClient({ user }: { user: any }) {
 
         {justCreated && (
           <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
-            <p className="text-sm font-medium text-amber-900">Copy your secret now — it won't be shown again.</p>
+            <p className="text-sm font-medium text-amber-900">Copy your secret now — it will not be shown again.</p>
             <p className="font-mono text-xs mt-1 break-all">{justCreated}</p>
           </div>
         )}

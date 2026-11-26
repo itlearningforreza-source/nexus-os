@@ -3,10 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
-import { Button, Badge, Input, Select, Spinner } from "@/components/ui/primitive";
+import { Button, Input, Select, Spinner } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
 import { Modal } from "@/components/ui/overlay";
-import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 

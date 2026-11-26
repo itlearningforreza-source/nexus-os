@@ -565,13 +565,31 @@ CREATE INDEX idx_office_documents_org ON office_documents(organization_id);
 CREATE INDEX idx_office_documents_owner ON office_documents(owner_id);
 CREATE INDEX idx_office_documents_kind ON office_documents(kind);
 
+-- File storage
+CREATE TABLE files (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  key TEXT NOT NULL,
+  size BIGINT DEFAULT 0 CHECK (size >= 0),
+  mime_type TEXT,
+  uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  folder TEXT DEFAULT 'uploads',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_files_org ON files(organization_id);
+CREATE INDEX idx_files_uploaded_by ON files(uploaded_by);
+CREATE INDEX idx_files_folder ON files(folder);
+
 -- ============================================================================
 -- SCHEMA MIGRATIONS TABLE
 -- ============================================================================
 
-CREATE TABLE schema_migrations (
-  version VARCHAR(50) PRIMARY KEY,
-  applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version VARCHAR(255) PRIMARY KEY,
+  applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  checksum TEXT
 );
 
 -- ============================================================================

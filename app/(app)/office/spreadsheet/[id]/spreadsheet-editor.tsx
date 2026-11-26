@@ -4,10 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/primitive";
-import { Dropdown, DropdownItem, MenuDivider, Tooltip } from "@/components/ui/overlay";
+import { Dropdown, DropdownItem } from "@/components/ui/overlay";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { refToIndex, indexToRef, evaluate, columnLabel, ERROR, type CellValue } from "@/lib/sheet";
+import { indexToRef, evaluate, columnLabel, ERROR, type CellValue } from "@/lib/sheet";
 import { parseContent, spreadsheetTemplate, type SpreadsheetData } from "@/lib/office";
 
 type Doc = {
@@ -97,7 +97,7 @@ export function SpreadsheetEditor({ doc }: { doc: Doc }) {
     [grid, title, doc.id]
   );
 
-  const updateCell = (r: number, c: number, v: string) => {
+  const _updateCell = (r: number, c: number, v: string) => {
     setGrid((prev) => {
       const next = prev.map((row) => [...row]);
       if (!next[r]) next[r] = [];

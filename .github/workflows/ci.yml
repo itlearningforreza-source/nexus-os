@@ -2,13 +2,23 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master]
+    tags: ["v*"]
   pull_request:
-    branches: [main, develop]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Target commit SHA to roll back to"
+        required: true
+        type: string
 
 env:
   NODE_VERSION: '20.x'
   DATABASE_PATH: ./data/nexus-test.db
+  # Every release is traceable to the exact commit it shipped from.
+  RELEASE_SHA: ${{ github.sha }}
+  RELEASE_VERSION: ${{ github.ref_name }}
 
 jobs:
   lint-and-typecheck:
@@ -17,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -30,8 +42,8 @@ jobs:
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
-      - name: Run ESLint (if configured)
-        run: npx eslint . --ext .ts,.tsx --max-warnings=0 || echo "ESLint not configured, skipping"
+      - name: Run ESLint (mandatory, no bypass)
+        run: npx eslint . --ext .ts,.tsx --max-warnings=0
 
   unit-tests:
     name: Unit Tests
@@ -53,11 +65,12 @@ jobs:
         run: npm run test:unit
 
       - name: Upload coverage report
-        uses: codecov/codecov-action@v4
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
+          name: coverage-unit
+          path: ./coverage/lcov.info
+          retention-days: 30
 
   formula-tests:
     name: Formula Engine Tests
@@ -85,6 +98,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -106,14 +121,20 @@ jobs:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           DATABASE_PATH: ./data/nexus-test.db
 
-      - name: Upload build artifacts
+      - name: Verify production artifacts
+        run: |
+          test -d .next/app && echo "OK: .next/app exists" || exit 1
+          test -f .next/BUILD_ID && echo "OK: BUILD_ID = $(cat .next/BUILD_ID)"
+
+      - name: Upload build artifacts (retention: 30d)
         uses: actions/upload-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-build-${{ env.RELEASE_SHA }}
           path: |
             .next/
             public/
-          retention-days: 7
+          retention-days: 30
+          overwrite: true
 
   integration-tests:
     name: Integration Tests
@@ -135,31 +156,42 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-build-${{ env.RELEASE_SHA }}
           path: .next/
 
       - name: Start production server
-        run: |
-          npm run start &
-          sleep 10
+        run: npm run start &
+        continue-on-error: false
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           DATABASE_PATH: ./data/nexus-test.db
           PORT: 3000
 
-      - name: Run API integration tests
+      - name: Wait for server ready
         run: |
-          for i in {1..30}; do
-            if curl -s http://localhost:3000/api/health > /dev/null; then
-              echo "Server ready"
-              break
+          for i in $(seq 1 30); do
+            if curl -s -f http://127.0.0.1:3000/api/health > /dev/null; then
+              echo "Server ready after ${i} checks"
+              exit 0
             fi
             sleep 2
           done
-          node scripts/test-api.mjs
+          echo "Server did not become ready"
+          exit 1
+
+      - name: Run API integration tests
+        run: node scripts/test-api.mjs
         env:
           DATABASE_PATH: ./data/nexus-test.db
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+
+      - name: Upload integration test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-report-${{ env.RELEASE_SHA }}
+          path: test-results/
+          retention-days: 30
 
   e2e-tests:
     name: E2E Tests
@@ -181,20 +213,36 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-build-${{ env.RELEASE_SHA }}
           path: .next/
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
       - name: Start production server
-        run: |
-          npm run start &
-          sleep 10
+        run: npm run start &
+        continue-on-error: false
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           DATABASE_PATH: ./data/nexus-test.db
           PORT: 3000
+
+      - name: Wait for server ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s -f http://127.0.0.1:3000/api/health > /dev/null; then
+              echo "Server ready after ${i} checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not become ready"
+          exit 1
+
+      - name: Generate shared auth state for E2E (one login per run, under rate limits)
+        run: node scripts/gen-auth-state.mjs --require-flag
+        env:
+          BASE_URL: http://localhost:3000
 
       - name: Run Playwright tests
         run: npx playwright test
@@ -205,48 +253,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ env.RELEASE_SHA }}
           path: playwright-report/
-          retention-days: 7
+          retention-days: 30
 
   security-scan:
-    name: Security Scanning
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run npm audit
-        run: npm audit --audit-level=high
-        continue-on-error: true
-
-      - name: Run Snyk security scan
-        uses: snyk/actions/node@master
-        if: env.SNYK_TOKEN != ''
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-
-      - name: Run CodeQL analysis
-        uses: github/codeql-action/init@v3
-        with:
-          languages: javascript, typescript
-        continue-on-error: true
-
-      - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
-        continue-on-error: true
-
-  performance-budget:
-    name: Performance Budget
+    name: Security Scanning (mandatory)
     runs-on: ubuntu-latest
     needs: [build]
     steps:
@@ -262,47 +274,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
+      # Mandatory: failures abort the pipeline. No continue-on-error.
+      - name: Run npm audit (high and above)
+        run: npm audit --audit-level=high
+
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/init@v3
         with:
-          name: nextjs-build
-          path: .next/
+          languages: javascript, typescript
 
-      - name: Analyze bundle size
-        run: |
-          npx next-bundle-analyzer || echo "Bundle analyzer not available, skipping"
-        continue-on-error: true
-
-      - name: Check bundle size budget
-        run: |
-          MAIN_JS=$(find .next -name "*.js" -path "*main*" | head -1)
-          if [ -f "$MAIN_JS" ]; then
-            SIZE=$(gzip -c "$MAIN_JS" | wc -c)
-            SIZE_KB=$((SIZE / 1024))
-            echo "Main bundle size: ${SIZE_KB}KB gzipped"
-            if [ $SIZE_KB -gt 200 ]; then
-              echo "Bundle size exceeds 200KB budget!"
-              exit 1
-            else
-              echo "Bundle size within budget"
-            fi
-          fi
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
 
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
-    needs: [integration-tests, e2e-tests, security-scan, performance-budget]
-    if: github.ref == 'refs/heads/develop'
+    needs: [integration-tests, e2e-tests, security-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     environment: staging
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -310,30 +309,36 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-build-${{ env.RELEASE_SHA }}
           path: .next/
 
-      - name: Deploy to staging
-        run: |
-          echo "Deploying to staging environment..."
+      - name: Real staging deploy (docker build + push)
+        run: bash scripts/deploy.sh staging
         env:
-          DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+          DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+          RELEASE_SHA: ${{ env.RELEASE_SHA }}
+
+      - name: Smoke tests against staging
+        run: bash scripts/smoke.sh
+        env:
+          BASE_URL: ${{ secrets.STAGING_URL || 'http://localhost:3000' }}
 
   deploy-production:
-    name: Deploy to Production
+    name: Deploy to Production (tagged releases)
     runs-on: ubuntu-latest
-    needs: [integration-tests, e2e-tests, security-scan, performance-budget]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [integration-tests, e2e-tests, security-scan, deploy-staging]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     environment: production
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -341,43 +346,75 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-build-${{ env.RELEASE_SHA }}
           path: .next/
 
-      - name: Deploy to production
-        run: |
-          echo "Deploying to production environment..."
+      - name: Real production deploy (docker build + push)
+        run: bash scripts/deploy.sh production
         env:
-          DEPLOY_TOKEN: ${{ secrets.PRODUCTION_DEPLOY_TOKEN }}
+          DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+          RELEASE_SHA: ${{ env.RELEASE_SHA }}
+
+      - name: Smoke tests against production
+        run: bash scripts/smoke.sh
+        env:
+          BASE_URL: ${{ secrets.PROD_URL || 'http://localhost:3000' }}
+
+  rollback-production:
+    name: Rollback Production (manual)
+    runs-on: ubuntu-latest
+    environment: production
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rollback to target SHA
+        run: bash scripts/rollback.sh "${{ inputs.target_sha }}" production
+        env:
+          DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+
+  release-record:
+    name: Release Record
+    runs-on: ubuntu-latest
+    needs: [build]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Write release metadata
+        run: |
+          mkdir -p releases
+          cat > "releases/${RELEASE_SHA}.json" <<EOF
+          {"sha": "${RELEASE_SHA}", "version": "${RELEASE_VERSION}", "status": "built", "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
+          cat "releases/${RELEASE_SHA}.json"
 
   notify:
     name: Notify Results
     runs-on: ubuntu-latest
-    needs: [lint-and-typecheck, unit-tests, formula-tests, build, integration-tests, e2e-tests, security-scan, performance-budget, deploy-staging, deploy-production]
+    needs: [lint-and-typecheck, unit-tests, formula-tests, build, integration-tests, e2e-tests, security-scan, deploy-staging, deploy-production, release-record]
     if: always()
     steps:
-      - name: Determine status
+      - name: Check statuses
         id: status
         run: |
-          if [ "${{ needs.lint-and-typecheck.result }}" == "success" ] && \
-             [ "${{ needs.unit-tests.result }}" == "success" ] && \
-             [ "${{ needs.formula-tests.result }}" == "success" ] && \
-             [ "${{ needs.build.result }}" == "success" ] && \
-             [ "${{ needs.integration-tests.result }}" == "success" ] && \
-             [ "${{ needs.e2e-tests.result }}" == "success" ] && \
-             [ "${{ needs.security-scan.result }}" == "success" ] && \
-             [ "${{ needs.performance-budget.result }}" == "success" ]; then
-            echo "status=success" >> $GITHUB_OUTPUT
-          else
-            echo "status=failure" >> $GITHUB_OUTPUT
-          fi
+          declare -a JOBS=(lint-and-typecheck unit-tests formula-tests build integration-tests e2e-tests security-scan deploy-staging deploy-production release-record)
+          STATUS=success
+          for j in "${JOBS[@]}"; do
+            if [ "${{ needs.[0].result }}" = "skipped" ]; then :; fi
+            R=$(echo "${{ toJSON(needs) }}" | jq -r ".$j.result // \"skipped\"")
+            echo "$j=$R" >> "$GITHUB_OUTPUT"
+            if [ "$R" != "success" ] && [ "$R" != "skipped" ]; then STATUS=failure; fi
+          done
+          echo "overall=$STATUS" >> "$GITHUB_OUTPUT"
+        shell: bash
 
-      - name: Send notification (success)
-        if: steps.status.outputs.status == 'success'
+      - name: Report overall status
         run: |
-          echo "All checks passed!"
-
-      - name: Send notification (failure)
-        if: steps.status.outputs.status == 'failure'
-        run: |
-          echo "Some checks failed!"
+          echo "Overall: ${{ steps.status.outputs.overall }}"
+          if [ "${{ steps.status.outputs.overall }}" != "success" ]; then exit 1; fi

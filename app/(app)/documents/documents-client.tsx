@@ -4,8 +4,8 @@ import * as React from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Button, Input, Spinner } from "@/components/ui/primitive";
 import { PageHeader } from "@/components/ui/page";
-import { Modal, Dropdown, DropdownItem } from "@/components/ui/overlay";
-import { Avatar } from "@/components/ui/avatar";
+import { Modal } from "@/components/ui/overlay";
+
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";

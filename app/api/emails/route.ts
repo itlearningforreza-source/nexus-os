@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/api";
+import { logError } from "@/lib/logger";
 import crypto from "crypto";
 
 const FOLDERS = ["inbox", "starred", "sent", "drafts", "archive", "trash"];
@@ -59,9 +60,12 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const id = crypto.randomUUID();
-  const folder = draft ? "drafts" : "sent";
+  // Honest status model: we never label an email "sent" unless a provider
+  // accepts it. "Send" always creates a draft and enqueues durable delivery.
+  const folder = "drafts";
+  const deliveryStatus = draft ? "draft" : "queued";
   db.prepare(
-    "INSERT INTO emails (id, organization_id, folder, from_name, from_email, to_email, subject, body, read, starred, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, datetime('now'))"
+    "INSERT INTO emails (id, organization_id, folder, from_name, from_email, to_email, subject, body, read, starred, user_id, delivery_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, datetime('now'))"
   ).run(
     id,
     user.organization_id,
@@ -71,10 +75,55 @@ export async function POST(req: Request) {
     String(to || "").trim(),
     String(subject).trim(),
     String(mailBody || ""),
-    user.id
+    user.id,
+    deliveryStatus
   );
-  logAudit(user, "Send", "email", id);
-  return NextResponse.json({ ok: true, id });
+
+  if (draft) {
+    logAudit(user, "Save Draft", "email", id);
+    return NextResponse.json({ ok: true, id, deliveryStatus: "draft", providerAccepted: false });
+  }
+
+  try {
+    const { enqueueJob, processJobById } = await import("@/lib/jobs");
+    const job = await enqueueJob({
+      organizationId: user.organization_id,
+      type: "send_email",
+      idempotencyKey: id,
+      payload: {
+        emailId: id,
+        to: String(to || "").trim(),
+        from: user.email || "",
+        subject: String(subject).trim(),
+        text: String(mailBody || ""),
+        idempotencyKey: id,
+      },
+    });
+    await processJobById(job.id);
+    const stored = db.prepare("SELECT folder, delivery_status, failure_reason FROM emails WHERE id = ?").get(id) as {
+      folder: string;
+      delivery_status: string;
+      failure_reason: string | null;
+    };
+    logAudit(user, "Send Queued", "email", id, "", stored.delivery_status === "provider_accepted" ? "Success" : "Failed");
+    const accepted = stored.delivery_status === "provider_accepted";
+    return NextResponse.json(
+      {
+        ok: accepted,
+        id,
+        deliveryStatus: stored.delivery_status,
+        providerAccepted: accepted,
+        error: stored.failure_reason,
+      },
+      { status: accepted ? 202 : 503 }
+    );
+  } catch (jobErr) {
+    logError(jobErr as Error, { action: "Send", object: "email", objectId: id });
+    return NextResponse.json(
+      { ok: false, id, deliveryStatus: "failed", providerAccepted: false, error: "Email could not be queued" },
+      { status: 503 }
+    );
+  }
 }
 
 export async function PATCH(req: Request) {

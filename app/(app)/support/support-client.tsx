@@ -9,7 +9,7 @@ import { Modal } from "@/components/ui/overlay";
 import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toast";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { formatDate, timeAgo } from "@/lib/utils";
+import { timeAgo } from "@/lib/utils";
 
 const prioTone: Record<string, "neutral" | "blue" | "yellow" | "red"> = {
   Low: "neutral", Medium: "blue", High: "yellow", Critical: "red",
@@ -23,7 +23,7 @@ type Ticket = {
   category: string; assignee_name?: string; avatar_color?: string; company_name?: string; created_at: string;
 };
 
-export function SupportClient({ tickets, counts, byStatus, initialCreateOpen = false }: any) {
+export function SupportClient({ tickets, counts, _byStatus, initialCreateOpen = false }: any) {
   const toast = useToast();
   const [rows, setRows] = React.useState<Ticket[]>(tickets);
   const [createOpen, setCreateOpen] = React.useState(initialCreateOpen);
@@ -145,7 +145,7 @@ export function SupportClient({ tickets, counts, byStatus, initialCreateOpen = f
               <div className="flex items-start gap-3">
                 <Avatar name={selected.assignee_name || "Support"} color={selected.avatar_color} size="sm" />
                 <div className="rounded-xl rounded-tl-sm border border-line bg-canvas-raised px-3.5 py-2.5">
-                  <p className="text-[13px] text-ink">I'll investigate this right away and update you shortly.</p>
+                  <p className="text-[13px] text-ink">I will investigate this right away and update you shortly.</p>
                   <p className="mt-1 text-[11px] text-ink-faint">2h ago</p>
                 </div>
               </div>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+
 import { requireUser } from "@/lib/auth";
 import { searchAll } from "@/lib/data";
 
