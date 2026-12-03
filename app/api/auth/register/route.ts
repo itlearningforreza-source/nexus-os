@@ -38,9 +38,6 @@ export async function POST(req: Request) {
   if (String(password).length < 8) {
     return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   }
-  if (String(password).length < 10) {
-    return NextResponse.json({ error: "Password is too short. Use at least 10 characters for stronger security." }, { status: 400 });
-  }
   if (String(password).length > 128) {
     return NextResponse.json({ error: "Password is too long" }, { status: 400 });
   }

@@ -9,7 +9,6 @@ if (!fs.existsSync(dataDir)) {
 }
 
 declare global {
-  // eslint-disable-next-line no-var
   var __nexusDb: Database.Database | undefined;
 }
 

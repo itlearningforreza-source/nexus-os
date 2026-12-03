@@ -78,7 +78,7 @@ function sessionExpired(expiresAt: string): boolean {
 }
 
 export async function getCurrentUser() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get(sessionCookieName())?.value;
   if (!token) return null;
   const userId = await verifyToken(token);

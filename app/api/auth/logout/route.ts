@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for") || "";
 
   // Revoke the server-side session so the JWT can no longer be used.
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get(sessionCookieName())?.value;
   if (token) {
     revokeSessionByToken(token);

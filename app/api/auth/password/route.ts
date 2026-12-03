@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newHash, user.id);
 
   // Revoke all other sessions so the change forces re-authentication elsewhere.
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   revokeAllSessionsForUser(user.id, cookieStore.get(sessionCookieName())?.value);
 
   logAudit(user, "Password Changed", "auth", user.id);

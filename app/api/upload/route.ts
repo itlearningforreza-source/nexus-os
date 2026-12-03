@@ -101,7 +101,7 @@ export async function GET(req: Request) {
       return NextResponse.redirect(signed);
     }
     const body = readLocalFile(file.key, user.organization_id);
-    return new NextResponse(body, {
+    return new NextResponse(new Uint8Array(body), {
       headers: {
         "Content-Type": file.mime_type || "application/octet-stream",
         "Content-Disposition": `attachment; filename="${file.name.replace(/"/g, "")}"`,

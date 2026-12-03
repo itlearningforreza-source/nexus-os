@@ -25,7 +25,7 @@ function csrfGuard(request: NextRequest): Response | null {
   return null;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const csrfResponse = csrfGuard(request);
   if (csrfResponse) return csrfResponse;
   const response = NextResponse.next();

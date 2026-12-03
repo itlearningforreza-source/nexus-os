@@ -73,7 +73,7 @@ function assertTenantKey(organizationId: string, key: string) {
 
 function localPath(key: string): string {
   const root = storageRoot();
-  const full = path.resolve(root, key);
+  const full = path.resolve(/*turbopackIgnore: true*/ root, key);
   if (full !== root && !full.startsWith(root + path.sep)) throw new Error("Invalid storage key");
   return full;
 }

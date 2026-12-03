@@ -43,7 +43,7 @@ jobs:
         run: npm run typecheck
 
       - name: Run ESLint (mandatory, no bypass)
-        run: npx eslint . --ext .ts,.tsx --max-warnings=0
+        run: npx eslint . --max-warnings=0
 
   unit-tests:
     name: Unit Tests

@@ -1,7 +1,10 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// This test needs the REAL database adapter, not the global @/lib/db mock.
+vi.doUnmock("@/lib/db");
 
 describe("email delivery jobs", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-jobs-"));
