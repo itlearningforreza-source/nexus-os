@@ -243,6 +243,15 @@ CREATE TABLE IF NOT EXISTS tickets (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS ticket_replies (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL CHECK (length(trim(body)) > 0 AND length(body) <= 5000),
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS assets (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -468,6 +477,8 @@ CREATE INDEX IF NOT EXISTS idx_tickets_org ON tickets(organization_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_assignee ON tickets(assignee_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_company ON tickets(company_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_org_number ON tickets(organization_id, number);
+CREATE INDEX IF NOT EXISTS idx_ticket_replies_org ON ticket_replies(organization_id);
+CREATE INDEX IF NOT EXISTS idx_ticket_replies_ticket ON ticket_replies(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_assets_org ON assets(organization_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_org ON conversations(organization_id);
 CREATE INDEX IF NOT EXISTS idx_messages_org ON messages(organization_id);
@@ -525,3 +536,60 @@ CREATE TABLE IF NOT EXISTS invoice_corrections (
 CREATE INDEX IF NOT EXISTS idx_files_org ON files(organization_id);
 CREATE INDEX IF NOT EXISTS idx_files_uploaded_by ON files(uploaded_by);
 CREATE INDEX IF NOT EXISTS idx_files_folder ON files(folder);
+
+-- ===================== Billing & account security =====================
+CREATE TABLE IF NOT EXISTS plans (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  interval TEXT NOT NULL DEFAULT 'month',
+  trial_days INTEGER NOT NULL DEFAULT 0,
+  max_users INTEGER,
+  max_storage_mb INTEGER,
+  max_ai_queries INTEGER,
+  features TEXT NOT NULL DEFAULT '{}',
+  active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL UNIQUE REFERENCES organizations(id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL REFERENCES plans(id),
+  status TEXT NOT NULL DEFAULT 'trialing',
+  trial_start TEXT, trial_end TEXT,
+  current_period_start TEXT, current_period_end TEXT,
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  canceled_at TEXT,
+  provider TEXT, provider_customer_id TEXT, provider_subscription_id TEXT,
+  grace_until TEXT,
+  created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_org ON subscriptions(organization_id);
+
+CREATE TABLE IF NOT EXISTS subscription_events (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT, provider TEXT NOT NULL, provider_event_id TEXT, type TEXT NOT NULL,
+  payload TEXT NOT NULL DEFAULT '{}', processed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sub_events_provider_id ON subscription_events(provider, provider_event_id);
+
+CREATE TABLE IF NOT EXISTS billing_invoices (
+  id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, subscription_id TEXT, number TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'USD', status TEXT NOT NULL DEFAULT 'open',
+  period_start TEXT, period_end TEXT, provider_invoice_id TEXT, created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_billing_invoices_org ON billing_invoices(organization_id);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT DEFAULT (datetime('now'))
+);
